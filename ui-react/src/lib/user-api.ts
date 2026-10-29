@@ -160,7 +160,7 @@ export async function fetchRoles(): Promise<UserRole[]> {
   return apiFetch<UserRole[]>('/melis/react-api/roles')
 }
 
-/** Politique de complexité du mot de passe effective (défauts otherconfig + app.login.php). */
+/** Politique de complexité du mot de passe effective (défauts otherconfig + outil « Other config »). */
 export interface PasswordPolicy {
   minLength: number
   requireLower: boolean
