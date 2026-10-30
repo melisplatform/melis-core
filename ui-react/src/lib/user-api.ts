@@ -40,6 +40,8 @@ export interface UserItem {
 export interface UserDetail extends UserItem {
   langId: number
   rights: string
+  /** The user must choose a new password at the next login (set by an administrator). */
+  forcePasswordReset?: boolean
 }
 
 export interface UserConnection {
@@ -92,6 +94,7 @@ export interface UserSavePayload {
   langId?: number
   tags?: string
   password?: string
+  forcePasswordReset?: boolean
 }
 
 export interface UserStats {
