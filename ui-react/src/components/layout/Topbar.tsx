@@ -11,6 +11,7 @@ import wordmark from '@/assets/melis-wordmark.svg'
 import wordmarkWhite from '@/assets/melis-wordmark-white.svg'
 import { CURRENT_USER } from '@/lib/mocks'
 import { useTabs, type Tab } from '@/components/tabs/tab-store'
+import { useTabDrag } from '@/components/tabs/useTabDrag'
 import { useSubTabs } from '@/components/tabs/sub-tab-store'
 import { useToolTabs } from '@/components/tabs/tool-tab-bridge'
 import { MODULES } from '@/lib/module-registry'
@@ -219,10 +220,12 @@ function UserMenu() {
 // ─── Tabs strip ───────────────────────────────────────────────────────────────
 
 function TabStrip() {
-  const { tabs, activeId, activateTab, closeTab, closeAllTabs } = useTabs()
+  const { tabs, activeId, activateTab, closeTab, closeAllTabs, reorderTabs } = useTabs()
   const { t } = useI18n()
   const navigate = useNavigate()
   const scrollRef = useRef<HTMLDivElement>(null)
+  // Drag a tab to reorder the strip, like the classic back-office (Mantis #11689).
+  const { draggingId, pointerDown, tabStyle } = useTabDrag(tabs.map((tab) => tab.id), scrollRef, reorderTabs)
   // Activation history (most-recently-viewed first) so closing a tab returns to the last
   // displayed one, not just the left neighbour.
   const historyRef = useRef<string[]>([])
@@ -317,21 +320,25 @@ function TabStrip() {
         className="flex min-w-0 flex-1 items-stretch overflow-x-auto"
         style={{ scrollbarWidth: 'none' }}
       >
-        {tabs.map((tab) => {
+        {tabs.map((tab, index) => {
           const isActive = tab.id === activeId
           return (
             <div
               key={tab.id}
               data-active={isActive}
+              data-tab-id={tab.id}
+              onPointerDown={pointerDown(tab.id)}
               style={{
                 borderRight:  '1px solid var(--color-border)',
                 borderBottom: isActive
                   ? '3px solid var(--color-primary)'
                   : '3px solid transparent',
+                ...tabStyle(index),
               }}
               className={cn(
-                'group relative flex shrink-0 items-stretch transition-colors',
+                'group relative flex shrink-0 select-none items-stretch transition-colors',
                 isActive ? 'bg-background' : 'hover:[border-bottom-color:var(--color-border)]',
+                draggingId === tab.id && 'bg-background',
               )}
             >
               <button
