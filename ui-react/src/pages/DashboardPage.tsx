@@ -525,14 +525,13 @@ export default function DashboardPage() {
     [layout, persist, allWidgetMap],
   )
 
-  // Largeur manuelle (champ numérique du panneau, colonnes sur 12) — le VOISIN absorbe la
-  // différence (celui de droite, sinon celui de gauche si ce widget est déjà en dernière position
-  // de sa ligne), comme redimensionner une colonne de tableur : la ligne reste à somme constante,
-  // jamais besoin du repli « répartition égale » de `renumberRows` pour un simple ajustement.
-  // Si le voisin est déjà à `MIN_WIDGET_WIDTH`, il ne cède que ce qu'il peut — la largeur
-  // effectivement obtenue peut alors être inférieure à la valeur tapée, bornée par ce qui est
-  // réellement disponible (même logique qu'une poignée de redimensionnement qui bute sur la
-  // colonne voisine). Une ligne d'un seul widget n'a pas de voisin : simple bornage.
+  // Largeur manuelle (champ numérique du panneau, colonnes sur 12). Only the edited widget changes
+  // width (Mantis #11217): its neighbours keep theirs. When the row no longer fits in 12 columns,
+  // the widgets that don't fit any more (in row order, the edited one always stays) go to a new row
+  // just below, with their own width and column — like the classic grid pushing a widget down.
+  // When the edited widget gets narrower again, they float back up beside it (renumberRows).
+  // Before, the neighbour absorbed the difference: it kept the width it was given (down to 1),
+  // and 12 could never be reached (11 + 1).
   //
   // `cols` arrive déjà en colonnes NATIVES ENTIÈRES (champ W du panneau, cf.
   // DashboardStructurePanel/applyWidthDraft) — plus de conversion depuis un pourcentage ici : un
@@ -547,21 +546,33 @@ export default function DashboardPage() {
       // tuiles jointives (rapport utilisateur).
       const minW = Math.max(MIN_WIDGET_WIDTH, allWidgetMap[widgetIdOf(instanceId)]?.minW ?? MIN_WIDGET_WIDTH)
       const w = Math.max(minW, Math.min(MAX_WIDGET_WIDTH, cols))
-      const nextRows = rows.map((row) => {
+      const nextRows: GridItem[][] = []
+      for (const row of rows) {
         const idx = row.findIndex((it) => it.i === instanceId)
-        if (idx === -1) return row
-        const current = row[idx]
-        if (row.length < 2) return row.map((it, i) => (i === idx ? { ...it, w } : it))
-        const neighborIdx = idx + 1 < row.length ? idx + 1 : idx - 1
-        const neighbor = row[neighborIdx]
-        const neighborW = Math.max(MIN_WIDGET_WIDTH, Math.min(MAX_WIDGET_WIDTH, neighbor.w - (w - current.w)))
-        const actualW = current.w + (neighbor.w - neighborW)
-        return row.map((it, i) => {
-          if (i === idx) return { ...it, w: actualW }
-          if (i === neighborIdx) return { ...it, w: neighborW }
-          return it
+        if (idx === -1) {
+          nextRows.push(row)
+          continue
+        }
+        const kept: GridItem[] = []
+        const moved: GridItem[] = []
+        let used = w
+        row.forEach((it, i) => {
+          if (i === idx) {
+            kept.push({ ...it, w })
+            return
+          }
+          const itW = Math.max(MIN_WIDGET_WIDTH, it.w)
+          // Once one widget has moved, the next ones follow it (the row order is kept).
+          if (!moved.length && used + itW <= MAX_WIDGET_WIDTH + 0.01) {
+            kept.push(it)
+            used += itW
+          } else {
+            moved.push(it)
+          }
         })
-      })
+        nextRows.push(kept)
+        if (moved.length) nextRows.push(moved)
+      }
       persist(renumberRows(nextRows), { userAction: true })
     },
     [rows, persist, allWidgetMap],

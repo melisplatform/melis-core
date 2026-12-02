@@ -863,9 +863,9 @@ export function DashboardStructurePanel({
                         pourcentage : GridStack n'a que 12 colonnes en interne, cf. applyWidthDraft
                         ci-dessus) et hauteur (lignes de grille) : vrais champs numériques — repliés
                         par défaut (cf. l'icône « règle » ci-dessous, même principe que le toggle de
-                        largeur responsive de l'éditeur de page). La largeur n'est respectée QUE si
-                        la ligne ne dépasse pas 12 colonnes au total (sinon repli en répartition
-                        égale, cf. renumberRows) ; la hauteur marque la tuile « réglée à la main »
+                        largeur responsive de l'éditeur de page). Seule la largeur du widget réglé
+                        change : un voisin qui ne tient plus passe à la ligne suivante avec sa
+                        propre largeur (cf. DashboardPage.setWidgetWidth, Mantis #11217) ; la hauteur marque la tuile « réglée à la main »
                         (userSized) : l'auto-fit ne la retouche plus. */}
                     {sizeOpen && (
                     // Empilés (H sous W) dès que la carte est réduite à une fraction du panneau
