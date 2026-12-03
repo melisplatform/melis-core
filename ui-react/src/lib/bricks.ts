@@ -437,6 +437,54 @@ export async function loadBricks(): Promise<void> {
   }
 }
 
+let refreshing: Promise<void> | null = null
+
+/**
+ * Brings the brick list up to date without reloading the page (used by `refreshMenu`, see
+ * hooks/useNavMenu.ts): a brick listed since the load (e.g. a dynamic tool just published) gets its
+ * route, a brick no longer listed (a deleted tool) loses it. The code of a new brick must be
+ * registered already (window.__melisRegisterBrick) or comes from its own script on its first
+ * render. The concatenated bundle is not loaded again: it would run every brick a second time.
+ */
+export function refreshBricks(): Promise<void> {
+  if (status !== 'done') return Promise.resolve()
+  return (refreshing ??= (async () => {
+    try {
+      const list = await melisApi.fetchReactModules()
+      setActiveModules(list.map((m) => m.module))
+      const listed = new Set(list.map((m) => m.id))
+      const kept = bricks.filter((b) => listed.has(b.id))
+      for (const gone of bricks.filter((b) => !listed.has(b.id))) {
+        if (gone.forwardKey && BRICK_ROUTES[gone.forwardKey] === gone.route) delete BRICK_ROUTES[gone.forwardKey]
+      }
+      const added: BrickDef[] = []
+      for (const m of list) {
+        if (!m.bundleUrl || kept.some((b) => b.id === m.id)) continue
+        if (m.forwardKey && m.route) BRICK_ROUTES[m.forwardKey] = m.route
+        const ownUrl = m.bundleUrl
+        const reg = componentRegistry()[m.id]
+        added.push({
+          id: m.id, module: m.module, route: m.route ?? '', label: m.label, forwardKey: m.forwardKey, melisKey: m.melisKey,
+          subTabs: m.subTabs ?? false, persistent: m.persistent ?? false,
+          Component: reg?.Component ?? lazy(async (): Promise<{ default: ComponentType }> => {
+            await loadScript(ownUrl).catch(() => {})
+            return { default: componentRegistry()[m.id]?.Component ?? ((() => null) as unknown as ComponentType) }
+          }),
+          Sidebar: reg?.Sidebar, Header: reg?.Header, Overlay: reg?.Overlay, OtherConfigSection: reg?.OtherConfigSection,
+        })
+      }
+      if (added.length || kept.length !== bricks.length) {
+        bricks = [...kept, ...added]   // a new array: memos that depend on the list see the change
+        notify()
+      }
+    } catch {
+      /* keep the current bricks on error */
+    } finally {
+      refreshing = null
+    }
+  })())
+}
+
 /** Resets the loader so the next `loadBricks()` re-fetches (e.g. after logout/login). */
 export function resetBricks(): void {
   bricks = []

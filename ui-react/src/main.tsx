@@ -13,6 +13,7 @@ import * as XLSX from 'xlsx'
 import './index.css'
 import App from './App.tsx'
 import { isModuleActive } from '@/lib/bricks'
+import { refreshMenu } from '@/hooks/useNavMenu'
 import { useCaps, type CapsApi } from '@/lib/caps'
 import { prefetchDashboard } from '@/lib/dashboard-prefetch'
 import { installCsrf } from '@/lib/csrf'
@@ -34,6 +35,8 @@ const w = window as unknown as {
   /** Vérification CENTRALE des droits (capacités actions/onglets) — cf. lib/caps.ts. Les briques
    *  l'utilisent au lieu de réimplémenter : un module déclare son react.capabilities.php + appelle can(). */
   __melisUseCaps?: (melisKey: string) => CapsApi
+  /** Fetches the left menu (and the brick list) again without reloading the page — cf. hooks/useNavMenu.ts. */
+  __melisRefreshMenu?: () => Promise<void>
 }
 w.MelisReact = React
 w.MelisReactDOM = ReactDOM
@@ -45,6 +48,7 @@ w.MelisXLSX = XLSX
 w.__MELIS_BRICK_COMPONENTS__ = w.__MELIS_BRICK_COMPONENTS__ ?? {}
 w.__melisIsModuleActive = isModuleActive
 w.__melisUseCaps = useCaps
+w.__melisRefreshMenu = refreshMenu
 w.__melisRegisterBrick = (b) => {
   // A brick may register a routed page (Component), a left-sidebar panel (Sidebar), a topbar
   // widget (Header, e.g. the messenger notification icon), a global overlay (Overlay, e.g. the

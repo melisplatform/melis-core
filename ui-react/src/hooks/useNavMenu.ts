@@ -3,7 +3,7 @@ import { LayoutDashboard, type LucideIcon } from 'lucide-react'
 
 import * as melisApi from '@/lib/melis-api'
 import { REACT_ROUTES } from '@/lib/module-registry'
-import { BRICK_ROUTES, useBricks } from '@/lib/bricks'
+import { BRICK_ROUTES, refreshBricks, useBricks } from '@/lib/bricks'
 import { getMelisIcon } from '@/lib/melis-icons'
 import { faToLucide } from '@/lib/fa-icons'
 import { sectionSlug, toolSlug, toolSlugForForward, registerTool, rebuildMenuTools } from '@/lib/tool-routes'
@@ -177,6 +177,20 @@ export interface NavMenuState {
   loading: boolean
 }
 
+/** The menus mounted (useNavMenu), told when the menu was fetched again (refreshMenu). */
+const menuListeners = new Set<(data: melisApi.ApiMenuNode[]) => void>()
+
+/**
+ * Fetches the left menu again, without reloading the page: after a save that changes it (a tool
+ * added, renamed, moved or deleted). The brick list is brought up to date first, so a new entry
+ * opens its React page. Exposed to the bricks as `window.__melisRefreshMenu` (main.tsx).
+ */
+export async function refreshMenu(): Promise<void> {
+  await refreshBricks()
+  const data = await melisApi.fetchMenu()
+  if (data && data.length > 0) menuListeners.forEach((listener) => listener(data))
+}
+
 /**
  * Returns the navigation tree as a list of top-level `NavNode` (sections).
  * Each node can have recursive children (categories → tools → sub-tools).
@@ -200,8 +214,10 @@ export function useNavMenu(): NavMenuState {
       if (data && data.length > 0) setApiData(data)
       setLoading(false)
     })
+    menuListeners.add(setApiData)
     return () => {
       cancelled = true
+      menuListeners.delete(setApiData)
     }
   }, [])
 
