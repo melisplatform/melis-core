@@ -48,6 +48,70 @@ export function sectionSlug(name: string): string {
 }
 
 /**
+ * Fixed section slugs, by section KEY. A section label can be translated ("Custom / Projects" /
+ * "Personnalisé / Projets"), so building the URL from it gave one URL per back-office language and
+ * the other language's URL showed "Access denied" (ticket 0011735). The values are the URLs used so
+ * far by the English back-office, so no existing link changes.
+ */
+export const SECTION_SLUGS: Record<string, string> = {
+  meliscore_toolstree_section:        'melis-core',
+  meliscms_toolstree_section:         'melis-cms',
+  melismarketing_toolstree_section:   'melis-marketing',
+  meliscommerce_toolstree_section:    'melis-commerce',
+  melisai_toolstree_section:          'melis-ai',
+  melisothers_toolstree_section:      'others',
+  meliscustom_toolstree_section:      'custom-projects',
+  melismarketplace_toolstree_section: 'marketplace',
+}
+
+/**
+ * Former section slugs built from a translated label → fixed slug. Old links and bookmarks
+ * (e.g. /personnalise-projets/dyntool-35) are redirected with `canonicalToolPath`. Both spellings
+ * of "personnalisé" exist: one build dropped the accented letter, another removed only the accent.
+ */
+const SECTION_ALIASES: Record<string, string> = {
+  'personnalise-projets': 'custom-projects',
+  'personnalis-projets':  'custom-projects',
+  'autres':               'others',
+}
+
+/** Accent-free form of a label ("Personnalisé" → "Personnalise"), before `kebab`. */
+function stripAccents(s: string): string {
+  return s.normalize('NFD').replace(/[̀-ͯ]/g, '')
+}
+
+/**
+ * Section slug from the section KEY, never from its (translated) label. A section missing from
+ * SECTION_SLUGS (added by a module later) gets a slug derived from its key
+ * (e.g. "melisshop_toolstree_section" → "melis-shop"), the same in every language.
+ * When `name` (the label shown in this language) gives another slug, it is kept as an alias so a
+ * URL built from that label still opens the tool.
+ */
+export function sectionSlugForKey(key: string, name = ''): string {
+  const slug = SECTION_SLUGS[key]
+    ?? (kebab(key.replace(/_toolstree_section$|_section$/, '').replace(/^melis(?=[a-z])/, 'melis-')) || sectionSlug(name))
+  if (name) {
+    for (const old of new Set([sectionSlug(name), sectionSlug(stripAccents(name))])) {
+      if (old !== slug && old !== 'tool' && !SECTION_SLUGS_SET.has(old)) SECTION_ALIASES[old] = slug
+    }
+  }
+  return slug
+}
+
+const SECTION_SLUGS_SET = new Set(Object.values(SECTION_SLUGS))
+
+/**
+ * Same path with a former (translated) section slug replaced by the fixed one, deeper segments
+ * kept (/personnalise-projets/dyntool-35/12 → /custom-projects/dyntool-35/12). null = nothing to change.
+ */
+export function canonicalToolPath(pathname: string): string | null {
+  const m = pathname.match(/^\/([^/]+)(\/.*)?$/)
+  if (!m) return null
+  const to = SECTION_ALIASES[m[1]]
+  return to ? `/${to}${m[2] ?? ''}` : null
+}
+
+/**
  * Tool slug from the app.interface node key, best-effort and table-free:
  *  1. kebab the key,
  *  2. strip trailing noise (-tool / -section / -leftmenu / -menu),

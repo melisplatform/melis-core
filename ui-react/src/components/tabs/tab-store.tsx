@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useReducer, useCallback, type Rea
 import { LayoutDashboard } from 'lucide-react'
 import { DICTIONARIES, DEFAULT_LANG, LANG_STORAGE_KEY, isLang } from '@/i18n/dictionaries'
 import { TABS_STORAGE_KEY, WORKSPACE_RESET } from './workspace-reset'
+import { canonicalToolPath } from '@/lib/tool-routes'
 
 // Tabs persist across a full reload (id/label/path only — icons aren't serialisable) so the
 // restored tabs keep their REAL labels instead of a raw key re-derived from the URL.
@@ -116,9 +117,16 @@ function loadInitialState(): TabState {
     if (raw) {
       const parsed = JSON.parse(raw) as { tabs: { id: string; label: string; path: string }[]; activeId: string }
       // Restore the Dashboard with its icon; other tabs keep their saved label/path (no icon).
-      const tabs: Tab[] = (parsed.tabs ?? []).map((t) => (t.id === '/' ? dashboardTab() : { id: t.id, label: t.label, path: t.path }))
+      // Tabs saved under a former section slug (translated label, 0011735) take the fixed one.
+      const fix = (p: string) => canonicalToolPath(p) ?? p
+      const tabs: Tab[] = []
+      for (const t of parsed.tabs ?? []) {
+        const tab = t.id === '/' ? dashboardTab() : { id: fix(t.id), label: t.label, path: fix(t.path) }
+        if (!tabs.some((x) => x.id === tab.id)) tabs.push(tab)
+      }
       if (!tabs.some((t) => t.id === '/')) tabs.unshift(dashboardTab())
-      const activeId = tabs.some((t) => t.id === parsed.activeId) ? parsed.activeId : '/'
+      const savedActive = parsed.activeId ? fix(parsed.activeId) : '/'
+      const activeId = tabs.some((t) => t.id === savedActive) ? savedActive : '/'
       return { tabs, activeId }
     }
   } catch {

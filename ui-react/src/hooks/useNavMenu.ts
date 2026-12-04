@@ -6,7 +6,7 @@ import { REACT_ROUTES } from '@/lib/module-registry'
 import { BRICK_ROUTES, useBricks } from '@/lib/bricks'
 import { getMelisIcon } from '@/lib/melis-icons'
 import { faToLucide } from '@/lib/fa-icons'
-import { sectionSlug, toolSlug, toolSlugForForward, registerTool, rebuildMenuTools } from '@/lib/tool-routes'
+import { sectionSlugForKey, toolSlug, toolSlugForForward, registerTool, rebuildMenuTools } from '@/lib/tool-routes'
 import { NAV_SECTIONS, type NavSection } from '@/components/layout/nav'
 import { useI18n } from '@/i18n/i18n-context'
 import type { I18nKey } from '@/i18n/dictionaries'
@@ -66,9 +66,10 @@ function getToolRoute(node: melisApi.ApiMenuNode, section: string): string {
 
 function apiNodeToNavNode(node: melisApi.ApiMenuNode, depth = 0, section = ''): NavNode {
   const isMelisModule = depth === 0 && (/melis/i.test(node.name) || /melis/i.test(node.key))
-  // The URL prefix = the TOP-LEVEL section the tool appears under (kebab of its name),
-  // regardless of which code module owns the tool. Captured at depth 0 and threaded down.
-  const sec = depth === 0 ? sectionSlug(node.name) : section
+  // The URL prefix = the TOP-LEVEL section the tool appears under, regardless of which code
+  // module owns the tool. Taken from the section KEY, not its translated name, so a tool has
+  // one URL in every back-office language (0011735). Captured at depth 0 and threaded down.
+  const sec = depth === 0 ? sectionSlugForKey(node.key, node.name) : section
   // A leaf with a melisKey but NO forward (isTool=false) — e.g. a tool declared via a `type`
   // reference (MelisCmsProspects "Themes") — is still an openable tool: route it to the zone
   // pool by its melisKey instead of rendering an empty, expandable, dead-end section.

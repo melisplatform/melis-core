@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Loader2, ShieldAlert } from 'lucide-react'
 import { useTabs } from '@/components/tabs/tab-store'
 import { useZonePool } from '@/components/zone/zone-pool'
-import { melisKeyForRoute, toolBaseRoute, useToolRoutesVersion } from '@/lib/tool-routes'
+import { canonicalToolPath, melisKeyForRoute, toolBaseRoute, useToolRoutesVersion } from '@/lib/tool-routes'
 import { useI18n } from '@/i18n/i18n-context'
 
 function formatSeg(path: string): string {
@@ -19,9 +19,18 @@ function formatSeg(path: string): string {
  * from the tool-routes registry (built from the menu, persisted to sessionStorage for deep-links).
  */
 export default function ZonePage() {
-  const { pathname }      = useLocation()
+  const { pathname, search, hash } = useLocation()
+  const navigate          = useNavigate()
   const { t }             = useI18n()
   useToolRoutesVersion()  // re-resolve once the registry is populated (deep-link cold load)
+
+  // A URL with a former section slug built from a translated label (/personnalise-projets/…,
+  // /autres/…) is replaced by the fixed one, deeper segments kept (0011735). Rights are then
+  // checked on the fixed URL as usual.
+  const canonical = canonicalToolPath(pathname)
+  useEffect(() => {
+    if (canonical) navigate(canonical + search + hash, { replace: true })
+  }, [canonical, search, hash, navigate])
   const { openTab, tabs } = useTabs()
   const { register }      = useZonePool()
 
@@ -51,7 +60,7 @@ export default function ZonePage() {
   }, [pathname])
 
   if (!melisKey) {
-    if (!graceOver) {
+    if (!graceOver || canonical) {
       return (
         <div className="flex h-full w-full items-center justify-center">
           <Loader2 className="size-6 animate-spin text-muted-foreground" />
