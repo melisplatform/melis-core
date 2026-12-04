@@ -810,7 +810,8 @@ export interface MeUser {
  */
 /** Une action déclarée : soit une simple clé (`'edit'`), soit `{key,label}` (label déjà traduit côté serveur). */
 export type CapActionEntry = string | { key: string; label?: string }
-export interface CapTreeNode { key?: string; label?: string; actions?: CapActionEntry[]; tabs?: CapTabEntry[] }
+/** `group`: a part of the tool (e.g. one of its lists) with its own rights under it, shown without the "Tabs" heading. */
+export interface CapTreeNode { key?: string; label?: string; group?: boolean; actions?: CapActionEntry[]; tabs?: CapTabEntry[] }
 export type CapTabEntry = string | CapTreeNode
 export type DeclaredCapValue = string[] | CapTreeNode
 

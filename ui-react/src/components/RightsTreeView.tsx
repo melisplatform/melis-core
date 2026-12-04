@@ -41,6 +41,24 @@ function getToolsFlat(nodes: ApiMenuNode[]): ApiMenuNode[] {
   return out
 }
 
+/**
+ * The tools DRAWN as a row under a section, for its counter (Mantis 0011671). Not the section itself:
+ * a section of the legacy config has a `forward`, so it is marked isTool and counted one too many. Nor a
+ * tool wrapping its own single tool (collapsed into one row, see CategoryGroup). A section that IS the
+ * tool (no children) is itself the row.
+ */
+function getShownTools(section: ApiMenuNode): ApiMenuNode[] {
+  if (!section.children.length) return getToolsFlat([section])
+  const hidden = new Set<ApiMenuNode>([section])
+  const walk = (n: ApiMenuNode) => {
+    const only = n.children.length === 1 ? n.children[0] : null
+    if (n.isTool && only && !n.noCollapse && only.isTool && !only.hasNavChild && sameForwardNode(n, only)) hidden.add(n)
+    n.children.forEach(walk)
+  }
+  walk(section)
+  return getToolsFlat([section]).filter((t) => !hidden.has(t))
+}
+
 function nodeKey(n: ApiMenuNode) {
   return n.melisKey || n.key
 }
@@ -440,6 +458,9 @@ function CapTree({ node, pathPrefix, toolKey, denied, onToggleCap, t }: {
   onToggleCap: (toolKey: string, cap: string, allowed: boolean) => void
   t: (k: I18nKey) => string
 }) {
+  // A group (a part of the tool, e.g. one of its lists): its own checkbox and its rights under it, without the "Tabs" heading.
+  const groups = (node.tabs ?? []).filter((tab): tab is CapTreeNode => typeof tab !== 'string' && !!tab.group && !!tab.key)
+  const tabs = (node.tabs ?? []).filter((tab) => !groups.includes(tab as CapTreeNode))
   return (
     <div className="flex flex-col gap-1">
       {(node.actions?.length ?? 0) > 0 && (
@@ -453,11 +474,25 @@ function CapTree({ node, pathPrefix, toolKey, denied, onToggleCap, t }: {
           })}
         </div>
       )}
-      {(node.tabs?.length ?? 0) > 0 && (
+      {groups.map((group) => {
+        const groupPath = capPath(pathPrefix, group.key!)
+        return (
+          <div key={group.key} className="flex flex-col gap-1" data-testid="cap-group">
+            <CapCheckbox allowed={!denied.includes(groupPath)} label={group.label ?? group.key!} strong
+              onChange={(v) => onToggleCap(toolKey, groupPath, v)} />
+            {((group.actions?.length ?? 0) > 0 || (group.tabs?.length ?? 0) > 0) && (
+              <div className="ml-4">
+                <CapTree node={group} pathPrefix={groupPath} toolKey={toolKey} denied={denied} onToggleCap={onToggleCap} t={t} />
+              </div>
+            )}
+          </div>
+        )
+      })}
+      {tabs.length > 0 && (
         <div className="flex flex-col gap-1">
           <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/60">{t('caps.tabs')}</span>
           <div className="flex flex-col gap-1.5 border-l border-border/60 pl-2.5">
-            {node.tabs!.map((tab, i) => {
+            {tabs.map((tab, i) => {
               if (typeof tab === 'string') {
                 return <span key={i} className="text-xs text-muted-foreground/80">{tab}</span>
               }
@@ -642,6 +677,7 @@ function SectionPanel({
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const tools = useMemo(() => getToolsFlat([section]), [section])
+  const shown = useMemo(() => getShownTools(section), [section])
   const state = getTriState(tools, checkedTools)
 
   // Section « is_parent_tool » (ex. Market Place) : le nœud de section EST lui-même l'outil
@@ -683,7 +719,7 @@ function SectionPanel({
           <span className="ml-1 text-xs text-muted-foreground/60 tabular-nums">
             {useLeafCaps
               ? `${leafAllowed}/${leafTotal}`
-              : `${tools.filter((tl) => checkedTools.has(nodeKey(tl))).length}/${tools.length}`}
+              : `${shown.filter((tl) => checkedTools.has(nodeKey(tl))).length}/${shown.length}`}
           </span>
           <ChevronRight
             className={cn(
@@ -989,6 +1025,9 @@ export function RightsTreeView({ rights, onChange }: RightsTreeViewProps) {
 
   const allTools = useMemo(() => (navTree ? getToolsFlat(navTree) : []), [navTree])
   const totalChecked = allTools.filter((t) => checkedTools.has(nodeKey(t))).length
+  // Shown in the header: the tools drawn as rows (as the section counters), not the sections themselves.
+  const shownTools = useMemo(() => (navTree ? navTree.flatMap(getShownTools) : []), [navTree])
+  const shownChecked = shownTools.filter((t) => checkedTools.has(nodeKey(t))).length
 
   // « Tout sélectionner » = ABSOLUMENT tout : outils + pages (si CMS) + plugins dashboard.
   // (Les droits « API / microservices » s'éditent dans l'onglet API du formulaire — pas touchés ici.)
@@ -1056,7 +1095,7 @@ export function RightsTreeView({ rights, onChange }: RightsTreeViewProps) {
           <span className="text-sm font-medium">{t('rights.select_all')}</span>
         </div>
         <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-          {t('rights.tools_count', { checked: totalChecked, total: allTools.length })}
+          {t('rights.tools_count', { checked: shownChecked, total: shownTools.length })}
         </span>
       </div>
 
