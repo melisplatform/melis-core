@@ -53,6 +53,8 @@ class MelisCoreGdprAutoDeleteSmtpController extends MelisAbstractActionControlle
         // pass meliskey
         $view->setVariable('melisKey', $this->getMelisKey());
         // get smtp config
+        // Also encrypts a password saved before passwords were.
+        $this->getServiceManager()->get('MelisCoreGdprAutoDeleteService')->getSmtpPassword();
         $smtpConfigData = $this->getGdprAutoDeleteSmtpTable()->fetchAll()->current();
         $hasConfig = false;
         if (! empty($smtpConfigData)) {
@@ -74,7 +76,10 @@ class MelisCoreGdprAutoDeleteSmtpController extends MelisAbstractActionControlle
     {
         $form = $this->getTool()->getForm('melisgdprautodelete_smtp_form');
         if (!empty($data)) {
-            $form->setData((array) $data);
+            // The saved password never goes back to the page.
+            $data = (array) $data;
+            unset($data['mgdpr_smtp_password']);
+            $form->setData($data);
             // change place holder of the password
             $form->get('mgdpr_smtp_password')->setAttribute('placeholder','tr_meliscore_login_pass_placeholder');
             $form->get('mgdpr_smtp_confirm_password')->setAttribute('placeholder','tr_meliscore_login_pass_placeholder');
@@ -113,6 +118,9 @@ class MelisCoreGdprAutoDeleteSmtpController extends MelisAbstractActionControlle
                 if (empty($this->formErrors)) {
                     // remove confirm password field
                     unset($formData['mgdpr_smtp_confirm_password']);
+                    if (!empty($formData['mgdpr_smtp_password'])) {
+                        $formData['mgdpr_smtp_password'] = $this->getServiceManager()->get('MelisCoreSecret')->encrypt($formData['mgdpr_smtp_password']);
+                    }
                     // check if id is present
                     if (isset($formData['mgdpr_smtp_id']) && !empty($formData['mgdpr_smtp_id'])) {
                         // remove field when it's empty to avoid password update

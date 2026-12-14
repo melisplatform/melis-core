@@ -731,7 +731,7 @@ class MelisCoreGdprAutoDeleteService extends MelisGeneralService
                 'port'            => 587,
                 'connectionClass' => 'plain',
                 'username'        => $smtpDataConfig['mgdpr_smtp_username'],
-                'password'        => $smtpDataConfig['mgdpr_smtp_password'],
+                'password'        => $this->getSmtpPassword(),
                 'ssl'             => 'tls',
             ];
 
@@ -1161,6 +1161,37 @@ class MelisCoreGdprAutoDeleteService extends MelisGeneralService
     private function getTranslation()
     {
         return $this->getServiceManager()->get('translator');
+    }
+
+    /**
+     * The password of the SMTP account the alert e-mails are sent with, as it was typed: '' when none
+     * is saved or it can no longer be read (then it has to be typed again). A password saved before
+     * passwords were encrypted, or encrypted with a previous key, is encrypted again in place.
+     *
+     * @return string
+     */
+    public function getSmtpPassword()
+    {
+        $table = $this->getServiceManager()->get('MelisGdprDeleteEmailsSmtp');
+        $smtp = $table->fetchAll()->current();
+        if (empty($smtp) || (string) $smtp->mgdpr_smtp_password === '') {
+            return '';
+        }
+        $secrets = $this->getServiceManager()->get('MelisCoreSecret');
+        $stored = (string) $smtp->mgdpr_smtp_password;
+        $password = $secrets->decrypt($stored);
+        if ($password === null) {
+            return '';
+        }
+        if ($secrets->needsUpdate($stored)) {
+            try {
+                $table->save(['mgdpr_smtp_password' => $secrets->encrypt($password)], $smtp->mgdpr_smtp_id);
+            } catch (\Throwable $e) {
+                // Kept as it is; it is encrypted at the next save.
+            }
+        }
+
+        return $password;
     }
 
     public function getSmtpConfigData()

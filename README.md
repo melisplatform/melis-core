@@ -190,6 +190,20 @@ $melisEmailBO->sendBoEmailByCode('ACCOUNTCREATION',  $tags, $email_to, $name_to,
 ```
 **[See Full documentation on back-office emails here](https://www.melistechnology.com/MelisTechnology/resources/documentation/back-office/email-management-system/Presentationoftheemailmanagement)**
 
+* MelisCoreSecret  
+File: /melis-core/src/Service/MelisCoreSecretService.php  
+Encrypts the secrets the platform has to read back (such as the password of the SMTP account of the
+GDPR alert e-mails) before they are saved, and decrypts them when they are used. The key is never
+stored in the database: it is the `MELIS_SECRET_KEY` environment variable when set, otherwise the key
+file `data/melis-secret.key` (or the path in `MELIS_SECRET_KEY_FILE`), created on first use. Keep that
+file out of version control and on storage that survives a redeployment; values encrypted with it stay
+readable after `MELIS_SECRET_KEY` is set, and are encrypted again with it when next read.
+```
+$secrets = $this->getServiceManager()->get('MelisCoreSecret');
+$stored = $secrets->encrypt($password);   // "enc:v1:…"
+$password = $secrets->decrypt($stored);   // null when the key that encrypted it is gone
+```
+
 
 ### MelisCore Forms  
 

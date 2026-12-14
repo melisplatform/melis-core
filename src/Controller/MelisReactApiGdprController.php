@@ -188,7 +188,8 @@ class MelisReactApiGdprController extends MelisAbstractActionController
                     'id'          => (int) ($r['mgdpr_smtp_id'] ?? 0),
                     'host'        => (string) ($r['mgdpr_smtp_host'] ?? ''),
                     'username'    => (string) ($r['mgdpr_smtp_username'] ?? ''),
-                    'hasPassword' => !empty($r['mgdpr_smtp_password']),
+                    // Also encrypts a password saved before passwords were; never returned.
+                    'hasPassword' => $this->sm()->get('MelisCoreGdprAutoDeleteService')->getSmtpPassword() !== '',
                 ];
             }
             return $this->jsonResponse(['success' => true, 'data' => $data]);
@@ -236,7 +237,7 @@ class MelisReactApiGdprController extends MelisAbstractActionController
             }
 
             $data = ['mgdpr_smtp_host' => $host, 'mgdpr_smtp_username' => $username];
-            if ($password !== '') { $data['mgdpr_smtp_password'] = $password; }
+            if ($password !== '') { $data['mgdpr_smtp_password'] = $this->sm()->get('MelisCoreSecret')->encrypt($password); }
 
             $tbl = $this->sm()->get('MelisGdprDeleteEmailsSmtp');
             $savedId = $id ? $tbl->save($data, $id) : $tbl->save($data);

@@ -428,6 +428,8 @@ return [
             'MelisCoreCacheSystemService'           => \MelisCore\Service\MelisCoreCacheSystemService::class,
             'MelisCoreAnnouncementService'           => \MelisCore\Service\MelisCoreAnnouncementService::class,
             'MelisCoreHtmlSanitizer'                 => \MelisCore\Service\MelisCoreHtmlSanitizerService::class,
+            // Encrypts the secrets the platform must read back (external account passwords).
+            'MelisCoreSecret'                        => \MelisCore\Service\MelisCoreSecretService::class,
 
             // Model
             'MelisCoreTableLang'                    => \MelisCore\Model\Tables\MelisLangTable::class,
@@ -468,6 +470,7 @@ return [
             \MelisCore\Command\PurgeSecurityLogsCommand::class => \MelisCore\Command\PurgeSecurityLogsCommandFactory::class,
             // Sans état, hors MelisAbstractFactory (pas de setServiceManager) : invokable simple.
             \MelisCore\Service\MelisCoreHtmlSanitizerService::class => \Laminas\ServiceManager\Factory\InvokableFactory::class,
+            \MelisCore\Service\MelisCoreSecretService::class => \Laminas\ServiceManager\Factory\InvokableFactory::class,
         ]
     ],
     'controllers' => [
