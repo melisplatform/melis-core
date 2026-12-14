@@ -199,6 +199,15 @@ class MelisPhpUnitToolController extends MelisAbstractActionController
     {
         $request = $this->getRequest();
         $response = $this->koMessage('No tests found!');
+
+        /**
+         * Action réservée aux administrateurs, comme tout outil de diagnostic.
+         */
+        $identity = $this->getServiceManager()->get('MelisCoreAuth')->getIdentity();
+        if (empty($identity->usr_admin)) {
+            return new JsonModel(['response' => $this->koMessage('Access denied')]);
+        }
+
         if ($request->isPost()) {
             $module = $request->getPost('module');
             $config = $this->getServiceManager()->get('MelisCoreConfig');

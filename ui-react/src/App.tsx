@@ -65,6 +65,8 @@ function TabBridge() {
   // uses below, then navigate — the existing route→tab sync effect takes it from there.
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
+      // Pont same-origin : messages d'une autre origine ignorés.
+      if (e.origin !== window.location.origin) return
       const d = e.data as { __melisOpenTool?: boolean; forwardKey?: string; path?: string; melisKey?: string; id?: string | number; label?: string } | null
       if (!d || !d.__melisOpenTool) return
       // `melisKey` : l'appelant ne connaît que la CLÉ MELIS de l'outil cible et pas sa route React

@@ -286,11 +286,12 @@ class MelisPasswordSettingsService extends MelisGeneralService
                         touch($file);
                     }
 
-                    if (PHP_OS_FAMILY === 'Linux' && DIRECTORY_SEPARATOR == '/') {
-                        shell_exec('sudo chmod 0777 '.$file);
-                    } else {
-                        chmod($file, 0777);
-                    }
+                    /**
+                     * app.login.php est inclus au bootstrap (Module.php) : permissions 0664,
+                     * best-effort. Si le fichier n'est pas inscriptible, toFile() échoue
+                     * dans ce try/catch.
+                     */
+                    @chmod($file, 0664);
 
                     $configFactory = new \Laminas\Config\Factory();
 

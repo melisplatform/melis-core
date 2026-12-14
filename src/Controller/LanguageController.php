@@ -461,9 +461,10 @@ class LanguageController extends MelisAbstractActionController
             for($ctr = 0; $ctr < count($tableData); $ctr++)
             {
                 // apply text limits
+                // Cellules rendues en HTML par la DataTable : valeurs échappées.
                 foreach($tableData[$ctr] as $vKey => $vValue)
                 {
-                    $tableData[$ctr][$vKey] = $melisTool->limitedText($vValue);
+                    $tableData[$ctr][$vKey] = $melisTool->escapeHtml($melisTool->limitedText($vValue));
                 }
 
                 // manually modify value of the desired row

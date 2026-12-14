@@ -155,8 +155,9 @@ class AnnouncementController extends MelisAbstractActionController
 
                 $tableData[$key]['mca_status'] = $status;
                 $tableData[$key]['mca_date'] = $this->getTool()->dateFormatLocale($val['mca_date']);
-                $tableData[$key]['mca_text'] = mb_strimwidth($val['mca_text'], 0, 50, ' ....');
-                $tableData[$key]['mca_title'] = mb_strimwidth($val['mca_title'], 0, 50, ' ....');
+                // Aperçus en texte pur, échappés (strip avant la troncature pour ne jamais couper une balise).
+                $tableData[$key]['mca_text'] = htmlspecialchars(mb_strimwidth(trim(strip_tags($val['mca_text'])), 0, 50, ' ....'), ENT_QUOTES, 'UTF-8');
+                $tableData[$key]['mca_title'] = htmlspecialchars(mb_strimwidth(trim(strip_tags($val['mca_title'])), 0, 50, ' ....'), ENT_QUOTES, 'UTF-8');
             }
         }
         return new JsonModel(array(
@@ -250,6 +251,9 @@ class AnnouncementController extends MelisAbstractActionController
             if($form->isValid()){
                 $service = $this->getServiceManager()->get('MelisCoreAnnouncementService');
                 $data = $form->getData();
+                // Titre = texte brut ; texte = HTML TinyMCE filtré par allowlist.
+                $data['mca_title'] = trim(strip_tags((string) $data['mca_title']));
+                $data['mca_text'] = $this->getServiceManager()->get('MelisCoreHtmlSanitizer')->sanitize($data['mca_text']);
                 $announcementId = $data['mca_id'];
                 if(empty($announcementId))
                     $typeCode = 'CORE_ANNOUNCEMENT_ADD';

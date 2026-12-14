@@ -293,6 +293,16 @@ class PluginViewController extends MelisAbstractActionController
         $melisCoreRights = $this->getServiceManager()->get('MelisCoreRights');
         $xmlRights = $melisCoreAuth->getAuthRights();
         $isAccessible = $melisCoreRights->isAccessible($xmlRights, MelisCoreRightsService::MELISCORE_PREFIX_INTERFACE, $fullKey);
+
+        /**
+         * Quand le nœud appartient à l'arbre des outils (chemin *toolstree*), le droit
+         * d'accès à l'outil est aussi exigé (canAccess). Les zones d'interface non-outil
+         * (header, dashboard, zones de login) ne contiennent pas « toolstree ».
+         */
+        if ($isAccessible && strpos((string) $fullKey, 'toolstree') !== false) {
+            $isAccessible = $melisCoreRights->canAccess($key);
+        }
+
         $isDisabled = $melisAppConfig->isInterfaceDisabled($key);
 
 
