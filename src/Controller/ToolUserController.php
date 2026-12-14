@@ -668,7 +668,9 @@ class ToolUserController extends MelisAbstractActionController
 
                             $data['usr_id'] = null;
                             $data['usr_password'] = $melisCoreAuth->encryptPassword($data['usr_password']);
-                            $data['usr_admin'] = ($data['usr_admin']) ? 1 : 0;
+                            // Seul un administrateur peut accorder le statut administrateur.
+                            $callerIsAdmin = !empty($melisCoreAuth->getIdentity()->usr_admin);
+                            $data['usr_admin'] = ($callerIsAdmin && $data['usr_admin']) ? 1 : 0;
                             $data['usr_image'] = $imageContent;
                             $data['usr_creation_date'] = date('Y-m-d H:i:s');
                             $data['usr_last_login_date'] = null;
@@ -768,11 +770,25 @@ class ToolUserController extends MelisAbstractActionController
                 $user = $userTable->getEntryById($id)->current();
                 $login = !empty($user->usr_login) ? $user->usr_login : null;
 
+                // Seul un administrateur peut supprimer un compte administrateur (même règle
+                // que le BO React).
+                $callerIdentity = $this->getServiceManager()->get('MelisCoreAuth')->getIdentity();
+                if (!empty($user->usr_admin) && empty($callerIdentity->usr_admin)) {
+                    return new JsonModel([
+                        'textTitle' => $textTitle,
+                        'textMessage' => 'tr_meliscore_tool_user_delete_unable',
+                        'success' => 0,
+                    ]);
+                }
+
                 $userTable->deleteById($id);
 
                 // Purge any pending lost/create password request of this login.
                 $this->getServiceManager()->get('MelisCoreLostPassword')->deleteRequestsByLogin($login);
                 $this->getServiceManager()->get('MelisCoreCreatePassword')->deleteRequestsByLogin($login);
+
+                // La clé API microservice du compte est supprimée avec lui.
+                $this->getServiceManager()->get('MelisMicroServiceAuthTable')->deleteByField('msoa_user_id', (int) $id);
 
                 $success = 1;
                 $textMessage = 'tr_meliscore_tool_user_delete_success';
@@ -1024,12 +1040,16 @@ class ToolUserController extends MelisAbstractActionController
                     $tableData[$ctr]['DT_RowClass'] = "clsCurrent";
                 }
                 $tableData[$ctr]['usr_image'] = $image;
-                $tableData[$ctr]['usr_firstname'] = $tableData[$ctr]['usr_firstname'] . ' ' . $tableData[$ctr]['usr_lastname'];
+                // La DataTable rend les cellules en HTML : nom, login, email et tags sont
+                // échappés, le nom aussi dans l'attribut title de l'image.
+                $fullName = $tableData[$ctr]['usr_firstname'] . ' ' . $tableData[$ctr]['usr_lastname'];
+                $tableData[$ctr]['usr_firstname'] = $melisTool->escapeHtml($fullName);
+                $tableData[$ctr]['usr_login'] = $melisTool->escapeHtml($tableData[$ctr]['usr_login'] ?? '');
                 $tableData[$ctr]['usr_status'] = '<span class="' . $status . '"><i class="fa fa-fw fa-circle"></i></span>';
                 $tableData[$ctr]['usr_is_online'] = '<span class="' . $online . '"><i class="fa fa-fw fa-circle"></i></span>';
-                $tableData[$ctr]['usr_image'] = '<img src="' . $image . '" width="24" height="24" alt="profile image" title="Profile picture of ' . $tableData[$ctr]['usr_firstname'] . '"/>';
+                $tableData[$ctr]['usr_image'] = '<img src="' . $image . '" width="24" height="24" alt="profile image" title="Profile picture of ' . htmlspecialchars($fullName, ENT_QUOTES, 'UTF-8') . '"/>';
                 $tableData[$ctr]['usr_last_login_date'] = ($tableData[$ctr]['usr_last_login_date']) ? $melisTool->formatDate(strtotime($tableData[$ctr]['usr_last_login_date']), null, \IntlDateFormatter::NONE) : '';
-                $tableData[$ctr]['usr_email'] = $melisTool->limitedText($tableData[$ctr]['usr_email'], 35);
+                $tableData[$ctr]['usr_email'] = $melisTool->escapeHtml($melisTool->limitedText($tableData[$ctr]['usr_email'], 35));
                 // remove critical details
                 unset($tableData[$ctr]['usr_password']);
                 unset($tableData[$ctr]['usr_rights']);
@@ -1427,7 +1447,12 @@ class ToolUserController extends MelisAbstractActionController
                             $data['usr_login'] = $userInfo['usr_login'];
                             $data['usr_password'] = $savedPassword;
                             // $data['usr_lang_id'] = $userInfo['usr_lang_id'];
-                            $data['usr_admin'] = ($data['usr_admin']) ? 1 : 0;
+                            // Seul un administrateur peut changer le statut administrateur :
+                            // pour un appelant non-admin, la valeur existante est conservée.
+                            $callerIdentity = $this->getServiceManager()->get('MelisCoreAuth')->getIdentity();
+                            $data['usr_admin'] = !empty($callerIdentity->usr_admin)
+                                ? (($data['usr_admin']) ? 1 : 0)
+                                : (int) ($userInfo['usr_admin'] ?? 0);
                             $data['usr_rights'] = $userInfo['usr_rights'];
                             $data['usr_creation_date'] = $userInfo['usr_creation_date'];
                             $data['usr_last_login_date'] = $userInfo['usr_last_login_date'];

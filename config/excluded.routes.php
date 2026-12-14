@@ -20,7 +20,7 @@ return [
                     'melis-backoffice/microservice_list',
                     'melis-backoffice/get-platform-color-css',
                     'melis-backoffice/reset-old-password',
-                    'melis-backoffice/webpack_builder',
+                    // build-webpack requires authentication; the bundle-serving routes below stay public.
                     'melis-backoffice/gdpr-autodelete-cron',
                     'melis-backoffice/generate-password',
                     'melis-backoffice/create-password',

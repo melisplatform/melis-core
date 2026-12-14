@@ -18,6 +18,7 @@ use MelisCore\Listener\MelisCoreAuthSuccessListener;
 use MelisCore\Listener\MelisCoreSecurityAuditListener;
 use MelisCore\Listener\MelisCoreApiErrorSanitizerListener;
 use MelisCore\Listener\MelisCoreCsrfListener;
+use MelisCore\Listener\MelisCoreReflectedParamsSanitizerListener;
 use MelisCore\Listener\MelisCoreCheckUserRightsListener;
 use MelisCore\Listener\MelisCoreDashboardMenuListener;
 use MelisCore\Listener\MelisCoreFlashMessengerListener;
@@ -77,6 +78,21 @@ class Module
 
         $eventManager->attach(MvcEvent::EVENT_ROUTE, function ($e) {
             $this->checkIdentity($e);
+
+            /**
+             * Le back-office n'est affichable en iframe que depuis la même origine
+             * (le pool d'iframes du BO React est same-origin) ; le site front n'est pas touché.
+             */
+            $routeMatch = $e->getRouteMatch();
+            if ($routeMatch
+                && strpos((string) $routeMatch->getMatchedRouteName(), 'melis-backoffice') === 0) {
+                $response = $e->getResponse();
+                if ($response instanceof \Laminas\Http\Response) {
+                    $response->getHeaders()
+                        ->addHeaderLine('X-Frame-Options', 'SAMEORIGIN')
+                        ->addHeaderLine('Content-Security-Policy', "frame-ancestors 'self'");
+                }
+            }
         });
 
         /** @var \MelisCore\Service\MelisCoreModulesService $moduleSvc */
@@ -108,6 +124,9 @@ class Module
             (new MelisCoreAuthorizationListener())->attach($eventManager);
             // CSRF du back-office : jeton de session + origine sur les requêtes qui modifient l'état.
             (new MelisCoreCsrfListener())->attach($eventManager);
+            // Normalise les paramètres-identifiants (melisKey, id, codename…) des routes
+            // melis-backoffice.
+            (new MelisCoreReflectedParamsSanitizerListener())->attach($eventManager);
             // Réponses JSON d'erreur du back-office : message générique + identifiant de
             // corrélation, le détail part dans le log serveur.
             (new MelisCoreApiErrorSanitizerListener())->attach($eventManager);

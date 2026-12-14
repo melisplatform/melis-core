@@ -99,8 +99,10 @@ class MelisFlashMessengerController extends MelisAbstractActionController
         if($flashMessages)
         {
             foreach($flashMessages as $fmKey => $fmValues) {
-                $title   = $translator->translate($fmValues->title);
-                $message =  $translator->translate($fmValues->message);
+                // La cloche rend ces champs en HTML : échappés après traduction.
+                // decode→escape est idempotent : les valeurs déjà échappées ne doublent pas.
+                $title   = $tool->escapeHtml(html_entity_decode($translator->translate($fmValues->title), ENT_QUOTES, 'UTF-8'));
+                $message = $tool->escapeHtml(html_entity_decode($translator->translate($fmValues->message), ENT_QUOTES, 'UTF-8'));
                 $fmArray[] = array(
                     'title' => ($title),
                     'message' => ($message),

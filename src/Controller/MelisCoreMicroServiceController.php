@@ -35,6 +35,13 @@ class MelisCoreMicroServiceController extends MelisAbstractActionController
         $errors = [];
         $hasError = false;
         $apiKey = $this->params()->fromRoute('api_key');
+        // La clé est acceptée en header X-Melis-Api-Key ou en segment d'URL.
+        if (empty($apiKey)) {
+            $headerKey = $this->getRequest()->getHeader('X-Melis-Api-Key');
+            if ($headerKey) {
+                $apiKey = trim($headerKey->getFieldValue());
+            }
+        }
         $module = ucfirst($this->params()->fromRoute('module'));
         $service = ucfirst($this->params()->fromRoute('service_alias'));
         $method = $this->params()->fromRoute('service_method');
@@ -57,8 +64,44 @@ class MelisCoreMicroServiceController extends MelisAbstractActionController
 
             /**
              * check whether user's accessibility is still "active" or not
+             * La clé n'est valide que si son propriétaire existe et est actif (compte
+             * supprimé — jointure LEFT sans correspondance : usr_id NULL — ou désactivé ⇒ refus).
              */
-            $isUserCanExec = (bool)$userApiData->msoa_status;
+            $isUserCanExec = (bool)$userApiData->msoa_status
+                && !empty($userApiData->usr_id)
+                && (int) $userApiData->usr_status === 1;
+
+            /**
+             * Le service demandé doit être explicitement activé pour le porteur de la clé
+             * (section <meliscore_microservice> de ses droits, éditée dans le BO React ;
+             * allow-list). Les administrateurs ont accès à tous les services.
+             */
+            $serviceAccessDenied = false;
+            if ($isUserCanExec
+                && !$this->isMicroserviceAllowedForKeyOwner($userApiData, $module, $service)) {
+                $isUserCanExec = false;
+                $serviceAccessDenied = true;
+            }
+
+            /**
+             * Journalisation de chaque appel API dans melis_core_microservice_logs.
+             * La clé est masquée dans l'URL journalisée ; le log ne fait jamais échouer l'appel.
+             */
+            try {
+                $logDb = $this->getServiceManager()->get('Laminas\Db\Adapter\AdapterInterface');
+                $logPayload = json_encode([
+                    'target'  => $module . '/' . $service . '/' . $method,
+                    'allowed' => $isUserCanExec,
+                    'denied_reason' => $isUserCanExec ? null : ($serviceAccessDenied ? 'service_not_granted' : 'key_or_owner_inactive'),
+                ], JSON_UNESCAPED_SLASHES);
+                $logUrl = str_replace((string) $apiKey, '***', (string) $this->getRequest()->getUriString());
+                $logDb->query(
+                    'INSERT INTO melis_core_microservice_logs (msl_user_id, msl_payload, msl_url) VALUES (?, ?, ?)',
+                    [(int) ($userApiData->msoa_user_id ?? 0), substr((string) $logPayload, 0, 4000), substr($logUrl, 0, 2000)]
+                );
+            } catch (\Throwable $logError) {
+                // journal best-effort
+            }
 
             /**
              * If user's API option is still "active"
@@ -359,9 +402,12 @@ class MelisCoreMicroServiceController extends MelisAbstractActionController
                 }
 
             }else{
-                $message = 'tr_meliscore_microservice_api_key_inactive';
+                // Service refusé au porteur : message générique « no access » (clé déjà traduite).
+                $message = $serviceAccessDenied
+                    ? 'tr_meliscore_microservice_api_key_no_access'
+                    : 'tr_meliscore_microservice_api_key_inactive';
                 $hasError = true;
-            }   
+            }
 
 
         } else {
@@ -383,6 +429,35 @@ class MelisCoreMicroServiceController extends MelisAbstractActionController
         }
         die;
 
+    }
+
+    /**
+     * Le service `Module/Service` est-il autorisé pour le porteur de la
+     * clé API ? Droits effectifs = usr_rights du porteur, sinon ceux de son rôle (urole_rights) ;
+     * usr_admin=1 court-circuite, comme MelisCoreRightsService::canAccess. Allow-list,
+     * default-DENY : cf. MelisCoreMicroserviceRightsService.
+     *
+     * @param object $userApiData ligne getUserByApiKey/getUser (jointure melis_core_user incluse)
+     */
+    private function isMicroserviceAllowedForKeyOwner($userApiData, $module, $service)
+    {
+        if ((int) ($userApiData->usr_admin ?? 0) === 1) {
+            return true;
+        }
+
+        $rightsXml = (string) ($userApiData->usr_rights ?? '');
+        if (trim($rightsXml) === '' && !empty($userApiData->usr_role_id)) {
+            try {
+                $role = $this->getServiceManager()->get('MelisCoreTableUserRole')
+                    ->getEntryById((int) $userApiData->usr_role_id)->current();
+                $rightsXml = (string) ($role->urole_rights ?? '');
+            } catch (\Throwable $e) {
+                // Rôle illisible : XML vide → default-DENY (fail-closed).
+                $rightsXml = '';
+            }
+        }
+
+        return \MelisCore\Service\MelisCoreMicroserviceRightsService::isAllowed($rightsXml, $module, $service);
     }
 
     /**
@@ -452,6 +527,11 @@ class MelisCoreMicroServiceController extends MelisAbstractActionController
         $data = [];
         $request = $this->getRequest();
 
+        /** Lire la clé API d'un utilisateur = outil Utilisateurs — droit exigé. */
+        if (!$this->hasAccess(self::MELIS_KEY)) {
+            return new JsonModel(['success' => 0, 'response' => []]);
+        }
+
         if ($request->isPost()) {
 
             $userId = (int)$request->getPost('id');
@@ -494,6 +574,11 @@ class MelisCoreMicroServiceController extends MelisAbstractActionController
         $success = 0;
         $data    = [];
         $request = $this->getRequest();
+
+        /** Générer une clé API = outil Utilisateurs — droit exigé. */
+        if (!$this->hasAccess(self::MELIS_KEY)) {
+            return new JsonModel(['success' => 0, 'response' => []]);
+        }
 
         if ($request->isPost()) {
 
@@ -542,6 +627,11 @@ class MelisCoreMicroServiceController extends MelisAbstractActionController
         $data = [];
         $request = $this->getRequest();
 
+        /** Même droit que les autres actions de gestion de clés. */
+        if (!$this->hasAccess(self::MELIS_KEY)) {
+            return new JsonModel(['success' => 0, 'response' => []]);
+        }
+
         if ($request->isPost()) {
 
             $userId = (int)$request->getPost('id');
@@ -564,6 +654,11 @@ class MelisCoreMicroServiceController extends MelisAbstractActionController
         $success = 0;
         $data    = [];
         $request = $this->getRequest();
+
+        /** Activer/désactiver une clé API = outil Utilisateurs — droit exigé. */
+        if (!$this->hasAccess(self::MELIS_KEY)) {
+            return new JsonModel(['success' => 0, 'response' => []]);
+        }
 
         if ($request->isPost()) {
 
@@ -589,21 +684,17 @@ class MelisCoreMicroServiceController extends MelisAbstractActionController
 
     private function generateCode($length = 16)
     {
-        $characters = '123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ=';
-        $charactersLength = strlen($characters);
-        $randomString = '';
-        for ($i = 0; $i < $length; $i++) {
-            $randomString .= $characters[rand(0, $charactersLength - 1)];
-        }
+        /**
+         * Clé générée par random_bytes (CSPRNG). Format aligné sur le chemin React :
+         * 32 hex = 128 bits (VARCHAR(45) ok). $length (historique) est ignoré.
+         * Nouvelle génération en cas de collision.
+         */
+        do {
+            $randomString = bin2hex(random_bytes(16));
+            $exists = $this->getMicroServiceAuthTable()->getUserByApiKey($randomString)->current();
+        } while ($exists);
 
-        $data = $this->getMicroServiceAuthTable()->getUserByApiKey($randomString)->current();
-        if($data) {
-            $this->generateCode($length);
-        }
-        else {
-            return $randomString;
-        }
-
+        return $randomString;
     }
 
     /**
@@ -615,6 +706,13 @@ class MelisCoreMicroServiceController extends MelisAbstractActionController
         $view         = new ViewModel();
         $translator   = $this->getServiceManager()->get('translator');
         $apiKey       = trim($this->params()->fromRoute('api_key', ''));
+        // Clé acceptée aussi en header X-Melis-Api-Key.
+        if ($apiKey === '') {
+            $headerKey = $this->getRequest()->getHeader('X-Melis-Api-Key');
+            if ($headerKey) {
+                $apiKey = trim($headerKey->getFieldValue());
+            }
+        }
         $userExists   = false;
         $microservice = array();
         $userApiData  = $this->getMicroServiceAuthTable()->getUserByApiKey($apiKey)->current(); 
@@ -626,7 +724,10 @@ class MelisCoreMicroServiceController extends MelisAbstractActionController
 
         if($userApiData) {
             
-            $apiStatus = $userApiData->msoa_status;
+            // Même règle que runAction — clé active ET propriétaire existant et actif.
+            $apiStatus = $userApiData->msoa_status
+                && !empty($userApiData->usr_id)
+                && (int) $userApiData->usr_status === 1;
             // to validate the API key if it's Active or Inactvie
             if($apiStatus){
                 $config       = $this->getServiceManager()->get('MelisCoreConfig');
@@ -643,6 +744,22 @@ class MelisCoreMicroServiceController extends MelisAbstractActionController
                 //Exclude array 'conf' key
                 if(array_key_exists('conf',$microservice)){
                     unset($microservice['conf']);
+                }
+
+                // Le catalogue d'une clé restreinte n'affiche pas les
+                // services refusés à son porteur (même règle que runAction).
+                foreach ($microservice as $msModule => $msServices) {
+                    if (!is_array($msServices)) {
+                        continue;
+                    }
+                    foreach (array_keys($msServices) as $msService) {
+                        if (!$this->isMicroserviceAllowedForKeyOwner($userApiData, $msModule, $msService)) {
+                            unset($microservice[$msModule][$msService]);
+                        }
+                    }
+                    if (empty($microservice[$msModule])) {
+                        unset($microservice[$msModule]);
+                    }
                 }
                 $userExists   = true;
 

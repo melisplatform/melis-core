@@ -59,8 +59,13 @@ class MelisCoreDashboardAnnouncementPlugin extends MelisCoreDashboardTemplatingP
         $announcements = $announcementService->getLists(1, null, [], null, null, 'mca_date')->toArray();
 
         $tableUser = $this->getServiceManager()->get('MelisCoreTableUser');
+        /** @var \MelisCore\Service\MelisCoreHtmlSanitizerService $htmlSanitizer */
+        $htmlSanitizer = $this->getServiceManager()->get('MelisCoreHtmlSanitizer');
         $_defaultProfile = '/MelisCore/images/profile/default_picture.jpg';
         foreach($announcements as $key => $val){
+            // mca_text (HTML TinyMCE) est assaini au rendu, en plus de la sauvegarde,
+            // pour couvrir aussi les données historiques.
+            $announcements[$key]['mca_text'] = $htmlSanitizer->sanitize($val['mca_text']);
             $announcements[$key]['date_str'] = $this->getDate($val['mca_date']);
             //get user info
             $userDatas =  $tableUser->getEntryById($announcements[$key]['mca_user_id'])->current();

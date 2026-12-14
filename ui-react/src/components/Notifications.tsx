@@ -25,6 +25,8 @@ export function Notifications() {
 
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
+      // Messages same-origin uniquement.
+      if (e.origin !== window.location.origin) return
       const d = e.data as { __melisNotif?: boolean; kind?: string; title?: string; message?: string; fields?: ErrorField[] } | null
       if (!d || !d.__melisNotif) return
       const kind: Toast['kind'] = d.kind === 'ko' ? 'ko' : 'ok'
