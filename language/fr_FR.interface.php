@@ -162,6 +162,8 @@ return [
     'tr_meliscore_user_profile_creation_date' => 'Date de création de l\'utilisateur',
 
     'tr_meliscore_tool_user_update_success_info' => 'Infos utilisateur mises à jour avec succès.',
+    // message of the CORE_USER_ADD / CORE_USER_UPDATE logs written by the React users tool (Mantis #0011225)
+    'tr_meliscore_tool_user_save_success' => 'Utilisateur enregistré avec succès',
     'tr_meliscore_tool_user_update_fail_info' => 'Echec de mise à jour des infos utilisateur',
     'tr_meliscore_tool_user_reset_rights_success_info' => 'Droits d\'utilisateur réinitialisés avec succès\'',
     'tr_meliscore_tool_user_reset_rights_fail_info' => 'Impossible de réinitialiser les droits d\'utilisateur',
@@ -337,6 +339,7 @@ return [
     'tr_meliscore_module_management_prompt_confirm' => 'Êtes-vous sûr de vouloir appliquer ces paramètres ?',
     'tr_meliscore_module_management_prompt_success' => 'Les paramètres des modules ont été mis à jour',
     'tr_meliscore_module_management_prompt_failed' => 'Impossible de mettre à jour les paramètres des modules',
+    'tr_meliscore_module_management_missing_requirements' => 'Non enregistré : ces modules actifs ont besoin d’un module désactivé : %s',
     'tr_meliscore_module_management_notification_tip' => "Glisser/déposer les modules pour arranger l'ordre",
     'tr_meliscore_module_management_inactive_confirm' => '<i class="fa fa-warning"></i> Voici les listes des modules dépendants de <strong>%s</strong>, êtes-vous sûr de vouloir désactiver <strong>%s</strong>?',
     'tr_meliscore_module_management_inactive_title' => 'Deactivate module',
@@ -456,7 +459,7 @@ return [
     'tr_meliscore_tool_emails_mngt' => 'Gestion des emails',
     'tr_meliscore_tool_emails_mngt_description' => 'Vous pouvez définir ici toutes les propriétés de l&#39;email.',
     'tr_meliscore_tool_emails_mngt_header' => 'En-tête',
-    'tr_meliscore_tool_emails_mngt_header_description' => 'Cet outil permet de gérer les emails envoyés par les différents outils du Back Office. <br>Certains de ces emails ne peuvent être supprimés (ex: "Mot de pass oublié") car ils font partie des fonctionnalitées de base de la plateforme. Tous peuvent cependant être redéfinis.  <br>D&#39;autres outils spécifiques peuvent venir ajouter des emails à ce système.',
+    'tr_meliscore_tool_emails_mngt_header_description' => 'Cet outil permet de gérer les emails envoyés par les différents outils du Back Office. <br>Certains de ces emails ne peuvent être supprimés (ex: "Mot de passe oublié") car ils font partie des fonctionnalités de base de la plateforme. Tous peuvent cependant être redéfinis.  <br>D&#39;autres outils spécifiques peuvent venir ajouter des emails à ce système.',
     'tr_meliscore_tool_emails_mngt_header_btn_add' => 'Ajouter un email',
     'tr_meliscore_tool_emails_mngt_content' => 'Contenu',
     'tr_meliscore_tool_emails_mngt_content_refresh' => 'Rafraîchir',
@@ -472,7 +475,7 @@ return [
     'tr_meliscore_tool_email_mngt_boe_name' => 'Nom de l\'email',
     'tr_meliscore_tool_email_mngt_boe_code_name' => 'Code email',
     'tr_meliscore_tool_email_mngt_boe_lang' => 'Languages',
-    'tr_meliscore_tool_email_mngt_boe_from_name' => 'From Nom',
+    'tr_meliscore_tool_email_mngt_boe_from_name' => 'Nom de l\'expéditeur',
     'tr_meliscore_tool_email_mngt_boe_from_email' => 'De l\'email',
     'tr_meliscore_tool_email_mngt_boe_reply_to' => 'Répondre à',
     // Email Creation / Edition
@@ -718,7 +721,7 @@ return [
     // Platform Schemes
     'tr_meliscore_platform_scheme' => 'Thème de la plateforme',
     'tr_meliscore_platform_scheme_subtitle' => 'Personnalisez ici les couleurs et images de la plateforme.',
-    'tr_meliscore_platform_color_scheme' => 'Color schemes',
+    'tr_meliscore_platform_color_scheme' => 'Thèmes de couleurs',
     'tr_meliscore_platform_color' => 'Couleur',
     'tr_meliscore_platform_scheme_images' => 'Titre &amp; Images',
     'tr_meliscore_platform_color_primary' => 'Couleur primaire',
@@ -749,7 +752,7 @@ return [
     'tr_meliscore_platform_scheme_sidebar_header_title_too_long' => 'Sidebar header title should not be more than 45 characters',
     'tr_meliscore_platform_scheme_sidebar_header_title_too_short' => 'Sidebar header title should be more than 5 characters',
     'tr_meliscore_platform_scheme_reset_confirm' => 'En cliquant sur ce bouton vous allez restaurer tous les élements par défault au thème de Melis Platform. Êtes-vous sûr de vouloir procéder ?',
-    'tr_meliscore_platform_scheme_reset_text' => 'Restaurer par defaut',
+    'tr_meliscore_platform_scheme_reset_text' => 'Restaurer par défaut',
     'tr_meliscore_platform_scheme_reset_alt' => 'Restaure tous les éléments par défaut',
 
     'tr_meliscore_platform_scheme_failed_restore_message' => 'Echec de la restauration du thème de la plateforme',
@@ -784,7 +787,7 @@ return [
     // Melis Core GDPR
     'tr_melis_core_gdpr' => 'RGPD',
     'tr_melis_core_gdpr_header_title' => 'RGPD (Règlement Général sur la Protection des Données)',
-    'tr_melis_core_gdpr_header_description' => 'Melis Platform fourni un system pour chercher les données de vos utilisateurs. </br> Tous les modules qui implémentent le système de Melis pourront intéragir avec cette interface et vous offir la possibilité de respecter le règlement.',
+    'tr_melis_core_gdpr_header_description' => 'Melis Platform fournit un système pour rechercher les données de vos utilisateurs. </br> Tous les modules qui implémentent le système de Melis pourront interagir avec cette interface et vous offrir la possibilité de respecter le règlement.',
     'tr_melis_core_gdpr_header' => 'En-tête',
     'tr_melis_core_gdpr_content' => 'Contenu',
     'tr_melis_core_gdpr_search_form' => 'formulaire de recherche',
@@ -903,12 +906,12 @@ return [
     'tr_meliscore_tool_other_config_password_validity_lifetime_must_not_be_empty' => 'La saisie est requise et ne peut être vide',
     'tr_meliscore_tool_other_config_password_validity_lifetime_must_be_numeric' => 'La saisie doit être un chiffre',
 
-    'tr_meliscore_tool_other_config_lock_failed_login_attempts' => 'Vérrouillage du compte après échecs',
+    'tr_meliscore_tool_other_config_lock_failed_login_attempts' => 'Verrouillage du compte après échecs',
     'tr_meliscore_tool_other_config_activate_the_lock_account_option_for_failed_login_attempts' => 'Activer l’option de verrouillage du compte après échec de connexion',
     'tr_meliscore_tool_other_config_activate_the_lock_account_option_for_failed_login_attempts_tooltip' => 'Activer ou désactiver l\'option de vérouillage de compte',
-    'tr_meliscore_tool_other_config_login_account_lock_status_active' => 'Yes',
-    'tr_meliscore_tool_other_config_login_account_lock_status_inactive' => 'No',
-    'tr_meliscore_tool_other_config_login_account_admin_email' => 'Email d\'Administrationl',
+    'tr_meliscore_tool_other_config_login_account_lock_status_active' => 'Oui',
+    'tr_meliscore_tool_other_config_login_account_lock_status_inactive' => 'Non',
+    'tr_meliscore_tool_other_config_login_account_admin_email' => 'Email d\'administration',
     'tr_meliscore_tool_other_config_login_account_admin_email_tooltip' => 'pour demander l\'assistance de déblocage',
     'tr_meliscore_tool_other_config_number_of_attempts_before_account_is_locked' => 'Nombre de tentatives avant verrouillage du compte',
     'tr_meliscore_tool_other_config_number_of_attempts_before_account_is_locked_tooltip' => 'Spécifiez le nombre de tentatives avant vérouillage du compte. L\'option de vérouillage de compte doit être activée pour que ce paramètre prenne effet',
@@ -947,7 +950,7 @@ return [
 
     'tr_meliscore_tool_other_config_header_right_save' => 'Enregistrer',
     'tr_meliscore_tool_other_config_label_password_validity_lifetime' => 'Durée de validité du mot de passe',
-    'tr_meliscore_tool_other_config_label_login_account_admin_email' => 'Email d\'Administrationl',
+    'tr_meliscore_tool_other_config_label_login_account_admin_email' => 'Email d\'administration',
     'tr_meliscore_tool_other_config_label_login_account_lock_number_of_attempts' => 'Nombre de tentatives',
     'tr_meliscore_tool_other_config_label_login_account_duration_days' => 'Jours durant lesquels le compte est vérouillé',
     'tr_meliscore_tool_other_config_label_login_account_duration_hours' => 'Heures durant lesquelles le compte est vérouillé',

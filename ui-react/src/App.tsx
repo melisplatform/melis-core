@@ -12,8 +12,8 @@ import { useI18n, type I18nState } from '@/i18n/i18n-context'
 import { TabProvider, useTabs } from '@/components/tabs/tab-store'
 import { Shell } from '@/components/layout/Shell'
 import { MODULES } from '@/lib/module-registry'
-import { useBricks, useBricksVersion, bricksReady, brickRoute } from '@/lib/bricks'
-import { hasToolRoutes, labelForRoute, routeForForward, routeForMelisKey, useToolRoutesVersion } from '@/lib/tool-routes'
+import { useBricks, useBricksVersion, bricksReady, brickRoute, canonicalToolPath } from '@/lib/bricks'
+import { hasToolRoutes, labelForRoute, melisKeyForRoute, routeForForward, routeForMelisKey, toolBaseRoute, useToolRoutesVersion } from '@/lib/tool-routes'
 import LoginPage from '@/pages/LoginPage'
 import Verify2faPage from '@/pages/Verify2faPage'
 import ForgotPasswordPage from '@/pages/ForgotPasswordPage'
@@ -121,9 +121,18 @@ function TabBridge() {
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
   }, [navigate, openTab, bricks, t])
+  // Another known URL of a tool (brick manifest route, documented alias) → its menu URL, so a
+  // link from the documentation or a manifest opens the tool instead of « Access denied »
+  // (Mantis #0011560 / #0011541). Re-checked when the menu registry or the brick list loads.
+  useEffect(() => {
+    const target = canonicalToolPath(location.pathname)
+    if (target) navigate(target + location.search + location.hash, { replace: true, state: location.state })
+  }, [location.pathname, location.search, location.hash, location.state, navigate, toolRoutesVersion, bricksVersion])
   useEffect(() => {
     const path = location.pathname
     if (path === '/login' || path === '/setup') return
+    // About to be redirected to the tool's menu URL (effect above): no tab for this URL
+    if (canonicalToolPath(path)) return
     // Native tools (MODULES) use ONE top tab + a sub-tab bar for their entities, so an edit
     // sub-route (/[tool]/:id) must sync to the TOOL's top tab — not spawn a per-id tab ("2").
     // Bricks WITHOUT subTabs (e.g. CMS pages) keep one top tab per entity (handled below);
@@ -154,7 +163,20 @@ function TabBridge() {
     // A label passed through navigation state (e.g. the Workflow eye → page name) wins over the
     // derived "Page N"/slug fallback, so the tab shows the real name from its first paint.
     const stateLabel = (location.state as { melisTabLabel?: string } | null)?.melisTabLabel
-    syncRoute({ id: path, label: stateLabel || deriveTabLabel(path, t), path })
+    // A legacy (iframe) tool: ONE top tab on its /[section]/[tool] base, named after the menu. Opened
+    // by URL it was labelled from the slug ("Qaclaudetoolb Conf"), and a deeper URL (/…/23, a record
+    // reflected by ToolTabBar) spawned an extra top tab "23" (Mantis #0011237). ZonePage opens the
+    // tool at its list on that base tab.
+    const isBrickRoute = bricks.some((b) => { const r = brickRoute(b); return !!r && (path === r || path.startsWith(r + '/')) })
+    if (melisKeyForRoute(path) && !isBrickRoute) {
+      const base = toolBaseRoute(path)
+      syncRoute({ id: base, label: labelForRoute(base) || stateLabel || deriveTabLabel(base, t), path: base })
+      return
+    }
+    // A tool's own route (e.g. a brick opened by URL) is named after the (translated) menu, not after its
+    // last URL segment ("Dashboard Plugin Creator" in the French back office, Mantis #0011241)
+    const menuLabel = toolBaseRoute(path) === path ? labelForRoute(path) : null
+    syncRoute({ id: path, label: stateLabel || menuLabel || deriveTabLabel(path, t), path })
   }, [location.pathname, location.state, syncRoute, toolRoutesVersion, bricksVersion, bricks, t])
   return null
 }

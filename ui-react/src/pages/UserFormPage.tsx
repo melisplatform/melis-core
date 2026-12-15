@@ -4,7 +4,7 @@ import { SUBTABS_CHANGED, useSubTabs } from '@/components/tabs/sub-tab-store'
 import { routeForForward } from '@/lib/tool-routes'
 import {
   Activity, AlertCircle, Calendar, Check, Circle, Copy, Cpu, ExternalLink, Eye, EyeOff,
-  KeyRound, Link as LinkIcon, Loader2, RefreshCw, RotateCcw, Save, Shield, ShieldCheck,
+  KeyRound, Languages, Link as LinkIcon, Loader2, RefreshCw, RotateCcw, Save, Shield, ShieldCheck,
   ToggleLeft, ToggleRight, User, UserPlus,
 } from 'lucide-react'
 
@@ -351,13 +351,15 @@ interface FormData {
   tags: string; password: string; confirmPassword: string; rights: string
   /** Admin flag: the user must choose a new password at the next login (no email sent) */
   forcePasswordReset: boolean
+  /** Back-office language, chosen at creation only (Mantis #0011114); 0 = not loaded yet */
+  langId: number
 }
 type Errors = Partial<Record<keyof FormData, string>>
 
 const EMPTY_FORM: FormData = {
   login: '', email: '', firstname: '', lastname: '',
   roleId: 1, status: 1, isAdmin: false,
-  tags: '', password: '', confirmPassword: '', rights: '', forcePasswordReset: false,
+  tags: '', password: '', confirmPassword: '', rights: '', forcePasswordReset: false, langId: 0,
 }
 
 type FormCache = { form: FormData; roles: userApi.UserRole[]; activeTab: Tab }
@@ -453,11 +455,28 @@ export default function UserFormPage() {
   }
   const [pwPolicy, setPwPolicy] = useState<userApi.PasswordPolicy | null>(userApi.cachedPasswordPolicy())
   const rolesModuleActive = useModuleActive('MelisSmallBusiness')
+  const [languages, setLanguages] = useState<userApi.UserLanguage[]>([])
+
+  // Language of a new user: as the legacy form, chosen at creation, default = the administrator's own
+  // language. Afterwards the user changes it in the back-office (Mantis #0011114).
+  useEffect(() => {
+    if (isEdit) return
+    userApi.fetchUserLanguages()
+      .then(({ items, currentLangId }) => {
+        setLanguages(items)
+        setForm((p) => (p.langId ? p : { ...p, langId: currentLangId }))
+      })
+      .catch(() => null)
+  }, [isEdit])
 
   useEffect(() => {
     if (!rolesModuleActive) return
-    if (_rolesCache) { setRoles(_rolesCache); return }
-    userApi.fetchRoles().then(r => { _rolesCache = r; setRoles(r) }).catch(() => null)
+    // The cache only gives an instant first render: the roles are always re-fetched when the form
+    // opens, so a role created meanwhile in the Roles tool is offered (Mantis #0011499).
+    if (_rolesCache) setRoles(_rolesCache)
+    let alive = true
+    userApi.fetchRoles().then(r => { _rolesCache = r; if (alive) setRoles(r) }).catch(() => null)
+    return () => { alive = false }
   }, [rolesModuleActive])
 
   // Politique de complexité effective (défauts otherconfig + outil « Other config ») — pour le feedback
@@ -478,7 +497,7 @@ export default function UserFormPage() {
         login: user.login, email: user.email,
         firstname: user.firstname, lastname: user.lastname,
         roleId: user.roleId, status: user.status, isAdmin: user.isAdmin,
-        tags: user.tags, password: '', confirmPassword: '', rights: user.rights ?? '',
+        tags: user.tags, password: '', confirmPassword: '', rights: user.rights ?? '', langId: user.langId ?? 0,
         forcePasswordReset: user.forcePasswordReset ?? false,
       }))
       .catch(() => navigate(base))
@@ -534,6 +553,8 @@ export default function UserFormPage() {
         roleId: form.roleId, status: form.status, isAdmin: form.isAdmin, tags: form.tags,
         ...(form.rights !== undefined ? { rights: form.rights } : {}),
         forcePasswordReset: form.forcePasswordReset,
+        // only at creation: an edit keeps the language the user chose in the back-office
+        ...(!isEdit && form.langId ? { langId: form.langId } : {}),
       }
       if (form.password) payload.password = form.password
       const res = await userApi.saveUser(payload)
@@ -578,7 +599,7 @@ export default function UserFormPage() {
         login: user.login, email: user.email,
         firstname: user.firstname, lastname: user.lastname,
         roleId: user.roleId, status: user.status, isAdmin: user.isAdmin,
-        tags: user.tags, password: '', confirmPassword: '', rights: user.rights ?? '',
+        tags: user.tags, password: '', confirmPassword: '', rights: user.rights ?? '', langId: user.langId ?? 0,
         forcePasswordReset: user.forcePasswordReset ?? false,
       }))
       .catch(() => null)
@@ -769,6 +790,19 @@ export default function UserFormPage() {
               </span>
             </button>
           </div>
+
+          {!isEdit && languages.length > 0 && (
+            <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
+              <h3 className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <Languages className="size-3.5" />{t('users.form.language')}
+              </h3>
+              <select value={form.langId} onChange={(e) => set('langId', parseInt(e.target.value))}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring">
+                {languages.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+              </select>
+              <p className="mt-2 text-xs text-muted-foreground">{t('users.form.language_hint')}</p>
+            </div>
+          )}
 
           {rolesModuleActive && (
             <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
