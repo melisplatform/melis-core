@@ -149,14 +149,17 @@ export default function OtherConfigPage() {
         <div className={cn('flex items-center gap-2', narrow && 'shrink-0 flex-col')}>
           <div className="flex items-center gap-2">
             {showViewToggle && (
-              <ViewModeToggle mode={effectiveMode} compact={narrow} onChange={(m) => { setMode(m); if (m === 'iframe') setIframeLoaded(true) }} />
+              // Back from the Old view: read the stored values again, they may have been saved there
+              // (Mantis #11595) — a later save here would otherwise put the previous ones back.
+              <ViewModeToggle mode={effectiveMode} compact={narrow} onChange={(m) => { if (m === 'iframe') setIframeLoaded(true); else if (mode === 'iframe') load(); setMode(m) }} />
             )}
             <button type="button" onClick={load} title={t('common.refresh')}
               className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
               <RotateCcw className={cn('size-3.5', loading && 'animate-spin')} />
             </button>
           </div>
-          {canEdit && (
+          {/* The Old view has its own save button: this one saves the New view's form. */}
+          {canEdit && effectiveMode === 'react' && (
             <Button size="sm" className={cn('gap-1.5', narrow && 'w-full')} onClick={save} disabled={saving || !cfg}>
               <Save className="size-4" />{saving ? t('otherconfig.saving') : t('common.save')}
             </Button>
