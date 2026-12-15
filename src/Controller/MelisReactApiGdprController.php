@@ -96,6 +96,11 @@ class MelisReactApiGdprController extends MelisAbstractActionController
 
     public function extractAction(): HttpResponse
     {
+        // Mutation : POST exigé.
+        if (!$this->getRequest()->isPost()) {
+            return $this->jsonResponse(['success' => false, 'error' => 'POST required'], 405);
+        }
+
         if ($deny = $this->denyUnlessAccess()) { return $deny; }
         if ($denyCap = $this->denyUnlessCan('export')) { return $denyCap; }
 
@@ -123,6 +128,11 @@ class MelisReactApiGdprController extends MelisAbstractActionController
 
     public function deleteAction(): HttpResponse
     {
+        // Mutation : POST exigé.
+        if (!$this->getRequest()->isPost()) {
+            return $this->jsonResponse(['success' => false, 'error' => 'POST required'], 405);
+        }
+
         if ($deny = $this->denyUnlessAccess()) { return $deny; }
         if ($denyCap = $this->denyUnlessCan('delete')) { return $denyCap; }
 
@@ -187,6 +197,11 @@ class MelisReactApiGdprController extends MelisAbstractActionController
 
     public function smtpSaveAction(): HttpResponse
     {
+        // Mutation : POST exigé.
+        if (!$this->getRequest()->isPost()) {
+            return $this->jsonResponse(['success' => false, 'error' => 'POST required'], 405);
+        }
+
         if ($deny = $this->denyUnlessAccess()) { return $deny; }
         if ($denyCap = $this->denyUnlessCan('edit')) { return $denyCap; }
         try {
@@ -232,6 +247,11 @@ class MelisReactApiGdprController extends MelisAbstractActionController
 
     public function smtpDeleteAction(): HttpResponse
     {
+        // Mutation : POST exigé.
+        if (!$this->getRequest()->isPost()) {
+            return $this->jsonResponse(['success' => false, 'error' => 'POST required'], 405);
+        }
+
         if ($deny = $this->denyUnlessAccess()) { return $deny; }
         if ($denyCap = $this->denyUnlessCan('delete')) { return $denyCap; }
         try {
@@ -280,6 +300,11 @@ class MelisReactApiGdprController extends MelisAbstractActionController
 
     public function bannerSaveAction(): HttpResponse
     {
+        // Mutation : POST exigé.
+        if (!$this->getRequest()->isPost()) {
+            return $this->jsonResponse(['success' => false, 'error' => 'POST required'], 405);
+        }
+
         if ($deny = $this->denyUnlessAccess()) { return $deny; }
         if ($denyCap = $this->denyUnlessCan('edit')) { return $denyCap; }
         try {
@@ -388,6 +413,11 @@ class MelisReactApiGdprController extends MelisAbstractActionController
 
     public function adSaveAction(): HttpResponse
     {
+        // Mutation : POST exigé.
+        if (!$this->getRequest()->isPost()) {
+            return $this->jsonResponse(['success' => false, 'error' => 'POST required'], 405);
+        }
+
         if ($deny = $this->denyUnlessAccess()) { return $deny; }
         if ($denyCap = $this->denyUnlessCan('edit')) { return $denyCap; }
         try {
@@ -506,6 +536,11 @@ class MelisReactApiGdprController extends MelisAbstractActionController
 
     public function adDeleteAction(): HttpResponse
     {
+        // Mutation : POST exigé.
+        if (!$this->getRequest()->isPost()) {
+            return $this->jsonResponse(['success' => false, 'error' => 'POST required'], 405);
+        }
+
         if ($deny = $this->denyUnlessAccess()) { return $deny; }
         if ($denyCap = $this->denyUnlessCan('delete')) { return $denyCap; }
         try {
@@ -518,6 +553,11 @@ class MelisReactApiGdprController extends MelisAbstractActionController
 
     public function adRunAction(): HttpResponse
     {
+        // Mutation : POST exigé.
+        if (!$this->getRequest()->isPost()) {
+            return $this->jsonResponse(['success' => false, 'error' => 'POST required'], 405);
+        }
+
         if ($deny = $this->denyUnlessAccess()) { return $deny; }
         if ($denyCap = $this->denyUnlessCan('edit')) { return $denyCap; }
         try {

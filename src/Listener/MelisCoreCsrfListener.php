@@ -100,9 +100,14 @@ class MelisCoreCsrfListener implements ListenerAggregateInterface
         }
 
         if (MelisCoreCsrfService::wasJustMinted()) {
-            $this->log('ALLOW', 'token-just-minted', 'grace', $method, $path);
+            // Token issued in this response: the client cannot echo it back yet. Only a
+            // same-origin request is let through without it.
+            if ($this->isSameOrigin($request)) {
+                $this->log('ALLOW', 'token-just-minted', 'grace', $method, $path);
 
-            return;
+                return;
+            }
+            // Origine absente/étrangère : flux complet — check() refusera avec le bon motif.
         }
 
         $reason = $this->check($request);

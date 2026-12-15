@@ -156,6 +156,11 @@ class MelisReactApiLanguageController extends MelisAbstractActionController
 
     public function saveAction(): HttpResponse
     {
+        // Mutation : POST exigé.
+        if (!$this->getRequest()->isPost()) {
+            return $this->jsonResponse(['success' => false, 'error' => 'POST required'], 405);
+        }
+
         if ($deny = $this->denyUnlessAccess()) { return $deny; }
 
         try {
@@ -249,6 +254,11 @@ class MelisReactApiLanguageController extends MelisAbstractActionController
 
     public function deleteAction(): HttpResponse
     {
+        // Mutation : POST ou DELETE exigé.
+        if (!in_array($this->getRequest()->getMethod(), ['POST', 'DELETE'], true)) {
+            return $this->jsonResponse(['success' => false, 'error' => 'POST or DELETE required'], 405);
+        }
+
         if ($deny = $this->denyUnlessAccess()) { return $deny; }
         if ($denyCap = $this->denyUnlessCan('delete')) { return $denyCap; }
 
