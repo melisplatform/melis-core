@@ -118,6 +118,28 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     return () => { cancelled = true }
   }, [lang])
 
+  // Applies a /langs answer: switcher state, React-UI lang, `<html lang>` and the local cache.
+  // Returns the lang that was on `<html lang>` before, so the caller can decide to remount.
+  const applySessionLangs = useCallback((data: BoLangs): { prev: Lang; next: Lang } => {
+    setLangs(data.langs)
+    setCurrentLocale(data.current.locale)
+    setCurrentLangId(data.current.id)
+    const next = localeToLang(data.current.locale)
+    let prev = next
+    // Sur l'installeur, la langue est épinglée (cf. SETUP_FORCED_LANG) : on met quand même le
+    // cache à jour pour le reste du BO, mais on ne suit pas la locale de session.
+    if (!SETUP_FORCED_LANG) {
+      setLangState(next)
+      prev = applyDocLang(next)
+    }
+    try {
+      localStorage.setItem(LOCALE_STORAGE_KEY, data.current.locale)
+      localStorage.setItem(LANG_STORAGE_KEY, next)
+      localStorage.setItem(LANGS_STORAGE_KEY, JSON.stringify(data))
+    } catch { /* best-effort */ }
+    return { prev, next }
+  }, [])
+
   // The session locale is authoritative. Fetch it on load, derive the React-UI lang from it,
   // and load the available languages for the switcher.
   useEffect(() => {
@@ -125,28 +147,31 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     fetchLangsWithRetry().then((data) => {
       // Échec après retries : on garde ce qui vient du cache plutôt que de masquer le switcher.
       if (cancelled || !data) return
-      setLangs(data.langs)
-      setCurrentLocale(data.current.locale)
-      setCurrentLangId(data.current.id)
-      const next = localeToLang(data.current.locale)
-      // Sur l'installeur, la langue est épinglée (cf. SETUP_FORCED_LANG) : on met quand même le
-      // cache à jour pour le reste du BO, mais on ne suit pas la locale de session.
-      if (!SETUP_FORCED_LANG) {
-        setLangState(next)
-        // La locale de SESSION fait foi : si elle dément la langue appliquée au boot depuis le cache
-        // (ou le `lang="fr"` en dur d'index.html au tout premier chargement), on remonte l'arbre —
-        // sinon les briques déjà montées gardent leurs libellés dans l'ancienne langue.
-        const prev = applyDocLang(next)
-        if (prev !== next && performance.now() < LANG_REMOUNT_WINDOW_MS) setLangEpoch((e) => e + 1)
-      }
-      try {
-        localStorage.setItem(LOCALE_STORAGE_KEY, data.current.locale)
-        localStorage.setItem(LANG_STORAGE_KEY, next)
-        localStorage.setItem(LANGS_STORAGE_KEY, JSON.stringify(data))
-      } catch { /* best-effort */ }
+      const { prev, next } = applySessionLangs(data)
+      // La locale de SESSION fait foi : si elle dément la langue appliquée au boot depuis le cache
+      // (ou le `lang="fr"` en dur d'index.html au tout premier chargement), on remonte l'arbre —
+      // sinon les briques déjà montées gardent leurs libellés dans l'ancienne langue.
+      if (prev !== next && performance.now() < LANG_REMOUNT_WINDOW_MS) setLangEpoch((e) => e + 1)
     })
     return () => { cancelled = true }
-  }, [])
+  }, [applySessionLangs])
+
+  // Re-read the session locale AFTER LOGIN. The boot fetch above ran before authentication, and
+  // the login page's flag only switches the React UI locally (setLang): the login then sets the
+  // session locale from the user's saved language (usr_lang_id), like legacy /melis. Without this
+  // re-sync, a SPA navigation to the dashboard kept the login-page lang for the React texts while
+  // the menu, tools and iframes (translated server-side) followed the session → mixed FR/EN.
+  // Awaited BEFORE leaving the login page: no brick is mounted yet, so no remount is needed, and
+  // the PHP translations of the new lang are loaded with it (no flash of the previous lang).
+  const syncFromSession = useCallback(async () => {
+    if (SETUP_FORCED_LANG) return
+    const data = await fetchLangsWithRetry()
+    if (!data) return
+    const next = localeToLang(data.current.locale)
+    const tr = next !== lang ? await fetchI18n(LANG_LOCALE[next]) : null
+    applySessionLangs(data)
+    if (tr) setServerTr(tr)
+  }, [lang, applySessionLangs])
 
   const setLang = useCallback((next: Lang) => {
     setLangState(next)
@@ -210,8 +235,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   )
 
   const value = useMemo<I18nState>(
-    () => ({ lang, setLang, t, langs, currentLocale, currentLangId, changeLocale }),
-    [lang, setLang, t, langs, currentLocale, currentLangId, changeLocale],
+    () => ({ lang, setLang, t, langs, currentLocale, currentLangId, changeLocale, syncFromSession }),
+    [lang, setLang, t, langs, currentLocale, currentLangId, changeLocale, syncFromSession],
   )
 
   // `key={langEpoch}` : voir applyDocLang — seul moyen générique de faire repartir les briques

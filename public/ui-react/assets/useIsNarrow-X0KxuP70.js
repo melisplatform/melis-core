@@ -1,0 +1,1 @@
+import{$t as e,nn as t}from"./index-CQ0yxwAQ.js";var n=t(e(),1);function r(e=640){let[t,r]=n.useState(()=>window.innerWidth<e);return n.useEffect(()=>{let t=()=>r(window.innerWidth<e);return window.addEventListener(`resize`,t),()=>window.removeEventListener(`resize`,t)},[e]),t}export{r as t};

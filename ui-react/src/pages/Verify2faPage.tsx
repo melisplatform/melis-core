@@ -65,12 +65,13 @@ export default function Verify2faPage() {
     setError(undefined)
     setSubmitting(true)
     const result = await verifyTwoFaCode(hash!, code.trim())
-    setSubmitting(false)
     if (result.success) {
-      completeAuth()
+      await completeAuth()
+      setSubmitting(false)
       navigate('/', { replace: true })
       return
     }
+    setSubmitting(false)
     setError(result.message ?? t('verify2fa.err_invalid_code'))
   }
 

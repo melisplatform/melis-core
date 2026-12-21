@@ -5,6 +5,7 @@ import { loadBricks, resetBricks } from '@/lib/bricks'
 import { prefetchDashboard, resetDashboardPrefetch } from '@/lib/dashboard-prefetch'
 import { clearOpenTabs } from '@/components/tabs/workspace-reset'
 import { clearTools } from '@/lib/tool-routes'
+import { useI18n } from '@/i18n/i18n-context'
 import { AuthContext, type AuthState } from './auth-context'
 
 const DEMO_STORAGE_KEY = 'melis-demo'
@@ -29,6 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const demo = readDemoFlag()
   const [authed, setAuthed] = useState(demo)
   const [loading, setLoading] = useState(!demo)
+  const { syncFromSession } = useI18n()
 
   // Vérifie la session Melis existante au démarrage (sauf en mode démo).
   useEffect(() => {
@@ -94,7 +96,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // authentifié — sinon le dashboard les consommait à son montage et s'affichait vide/partiel
   // jusqu'à un rechargement manuel (ticket « dashboard not loaded, I need to reload »). Partagé
   // entre un login direct (pas de 2FA) et la fin de Verify2faPage (2FA complétée).
-  const completeAuth = useCallback<AuthState['completeAuth']>(() => {
+  const completeAuth = useCallback<AuthState['completeAuth']>(async () => {
+    // The login set the session locale from the user's saved language: the React UI must follow
+    // it before the first authenticated screen, or it stays in the login page's language while
+    // the menu and tools come back in the session's (see I18nProvider.syncFromSession).
+    await syncFromSession()
     // Plan de travail neuf pour l'utilisateur qui arrive : une session expirée (ou un logout côté
     // serveur) ne passe pas par signOut, donc les onglets du précédent survivraient sans ça.
     clearOpenTabs()
@@ -104,12 +110,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     resetDashboardPrefetch()
     prefetchDashboard()
     setAuthed(true)
-  }, [])
+  }, [syncFromSession])
 
   const signIn = useCallback<AuthState['signIn']>(async (login, password, remember) => {
     const result = await melis.login(login, password, remember)
     if (result.success) {
-      completeAuth()
+      await completeAuth()
       return {}
     }
     if (result.twoFaHash) return { twoFaHash: result.twoFaHash }

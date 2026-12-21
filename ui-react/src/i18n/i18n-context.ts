@@ -21,6 +21,11 @@ export interface I18nState {
    * reloads so the menu, tools and tool iframes all re-render in the new locale.
    */
   changeLocale: (langId: number) => void
+  /**
+   * Re-read the session locale and align the React UI on it (called after login: the session
+   * then carries the user's saved language, not the one picked on the login page).
+   */
+  syncFromSession: () => Promise<void>
 }
 
 export const I18nContext = createContext<I18nState | null>(null)

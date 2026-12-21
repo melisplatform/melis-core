@@ -19,8 +19,9 @@ export interface AuthState {
   /** Tente une connexion. Voir {@link SignInOutcome}. */
   signIn: (login: string, password: string, remember: boolean) => Promise<SignInOutcome>
   /** Finalise la session après vérification du code 2FA (Verify2faPage) — mêmes effets de bord
-   *  qu'un signIn réussi (prefetch dashboard + authed=true), sans re-poster les identifiants. */
-  completeAuth: () => void
+   *  qu'un signIn réussi (prefetch dashboard + authed=true), sans re-poster les identifiants.
+   *  Resolves once the React UI language follows the session locale: await it before navigating. */
+  completeAuth: () => Promise<void>
   /** Déconnecte la session courante. */
   signOut: () => Promise<void>
 }
